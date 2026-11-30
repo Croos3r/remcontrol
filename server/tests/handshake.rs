@@ -199,12 +199,15 @@ async fn new_client_replaces_previous() {
 async fn connect_with_origin(
     url: &str,
     origin: &str,
-) -> Result<(), tokio_tungstenite::tungstenite::Error> {
+) -> Result<(), Box<tokio_tungstenite::tungstenite::Error>> {
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
     let mut req = url.into_client_request().unwrap();
     req.headers_mut()
         .insert("origin", origin.try_into().unwrap());
-    tokio_tungstenite::connect_async(req).await.map(|_| ())
+    tokio_tungstenite::connect_async(req)
+        .await
+        .map(|_| ())
+        .map_err(Box::new)
 }
 
 #[tokio::test]

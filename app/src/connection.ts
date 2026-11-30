@@ -95,8 +95,7 @@ export class Connection {
         return;
       }
       if (msg.type === 'error') {
-        this.authFailed = msg.message?.includes('bad token') ?? false;
-        this.events.onError?.(msg.message ?? 'server error');
+        this.refused(msg.message);
         return;
       }
       if (msg.type !== 'welcome' || typeof msg.pubkey !== 'string') return;
@@ -111,8 +110,21 @@ export class Connection {
       this.sendRaw(frame);
       return;
     }
+    if (typeof data === 'string') {
+      // The server only learns that the token is wrong from our ack, so its
+      // refusal comes after the keys exist, in plaintext. Once welcomed, only
+      // encrypted frames count: anyone could have injected a plaintext one.
+      if (this.welcomed) return;
+      let msg: { type?: string; message?: string } | null;
+      try {
+        msg = JSON.parse(data);
+      } catch {
+        return;
+      }
+      if (msg?.type === 'error') this.refused(msg.message);
+      return;
+    }
     // Post-handshake: encrypted binary frames only.
-    if (typeof data === 'string') return;
     const frame = new Uint8Array(data);
     const counter = frameCounter(frame);
     if (counter < 0 || counter <= this.recvLast) return; // replay / OOO
@@ -130,6 +142,11 @@ export class Connection {
     } else if (msg.type === 'error') {
       this.events.onError?.('server error');
     }
+  }
+
+  private refused(message = 'server error'): void {
+    this.authFailed = message.includes('bad token');
+    this.events.onError?.(message);
   }
 
   get connected(): boolean {

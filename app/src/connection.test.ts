@@ -123,6 +123,52 @@ describe('Connection.connect (encrypted handshake)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  // The server can only tell that the token is wrong once it fails to open the
+  // client's ack, so its plaintext refusal arrives after its welcome.
+  it.each([
+    ['bad token', 1],
+    ['too many attempts; try again later', 0],
+  ])('reports a "%s" refusal that follows the welcome', (message, authFailures) => {
+    const { socket, sent, open } = fakeSocket();
+    const onError = vi.fn();
+    const onAuthFailure = vi.fn();
+    const onClose = vi.fn();
+    const onOpen = vi.fn();
+    const conn = new Connection(
+      makeInfo(),
+      { onOpen, onError, onAuthFailure, onClose },
+      () => socket,
+    );
+    conn.connect();
+    open();
+    socket.onmessage?.({ data: serverSide(sent[0].data as string, 'other').welcome });
+    socket.onmessage?.({ data: JSON.stringify({ type: 'error', message }) });
+    socket.onclose?.();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(message);
+    expect(onAuthFailure).toHaveBeenCalledTimes(authFailures);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('ignores a plaintext error once the session is established', () => {
+    const { socket, sent, open } = fakeSocket();
+    const onError = vi.fn();
+    const onAuthFailure = vi.fn();
+    const onClose = vi.fn();
+    const conn = new Connection(makeInfo(), { onError, onAuthFailure, onClose }, () => socket);
+    conn.connect();
+    open();
+    const server = serverSide(sent[0].data as string, 'secret');
+    socket.onmessage?.({ data: server.welcome });
+    socket.onmessage?.({ data: seal(server.serverKey, 0, { type: 'welcome' }) });
+    socket.onmessage?.({ data: '{"type":"error","message":"bad token"}' });
+    expect(onError).not.toHaveBeenCalled();
+    expect(conn.connected).toBe(true);
+    socket.onclose?.();
+    expect(onAuthFailure).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('fires onError with the message on a non-auth error frame', () => {
     const { socket, open } = fakeSocket();
     const onError = vi.fn();

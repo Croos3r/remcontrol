@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'fr.dorianmoy'
+version = '1.0.0'
+
+android {
+  namespace "fr.dorianmoy.pinnedsocket"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Keep in step with react-native/gradle/libs.versions.toml: Gradle resolves a
+  // single OkHttp for the whole app.
+  implementation "com.squareup.okhttp3:okhttp:4.9.2"
+}

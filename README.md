@@ -47,6 +47,17 @@ Three ways, all on the same Wi-Fi/LAN as the PC:
 The app remembers the last successful connection and reconnects automatically
 on launch.
 
+## LG projector (webOS)
+
+The **Projector** tab controls an LG webOS projector directly over the LAN; the
+PC server is not involved. Turn the projector on, enter its IP address, and
+accept the request it shows. Power-on is not supported: a projector that is off
+usually leaves the network.
+
+The connection uses TLS and pins the projector's certificate on first pairing.
+Older firmware without TLS falls back to an unencrypted connection, which the
+remote screen labels as such.
+
 ## Gestures
 
 | Gesture | Action |

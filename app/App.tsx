@@ -8,17 +8,19 @@ import { Icon } from './src/components/Icon';
 import { Connection } from './src/connection';
 import { loadPrefs, type Prefs, savePrefs } from './src/prefs';
 import ConnectScreen from './src/screens/ConnectScreen';
+import ProjectorScreen from './src/screens/ProjectorScreen';
 import TrackpadScreen from './src/screens/TrackpadScreen';
 import { loadLastConnection } from './src/storage';
 import { useTheme } from './src/theme';
 import type { ServerInfo } from './src/types';
 
-type Screen = 'restoring' | 'connect' | 'trackpad';
+type Screen = 'restoring' | 'connect' | 'trackpad' | 'projector';
 
 export default function App() {
   const theme = useTheme();
   const [screen, setScreen] = useState<Screen>('restoring');
   const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const [projectorIp, setProjectorIp] = useState<string | null>(null);
   const connectionRef = useRef<Connection | null>(null);
 
   useEffect(() => {
@@ -73,6 +75,11 @@ export default function App() {
     setScreen('trackpad');
   };
 
+  const onOpenProjector = (ip: string) => {
+    setProjectorIp(ip);
+    setScreen('projector');
+  };
+
   const onDisconnect = () => {
     connectionRef.current?.close();
     connectionRef.current = null;
@@ -107,7 +114,18 @@ export default function App() {
           </View>
         )}
         {screen === 'connect' && (
-          <ConnectScreen onConnected={onConnected} onPrefsChange={setPrefs} />
+          <ConnectScreen
+            onConnected={onConnected}
+            onPrefsChange={setPrefs}
+            onOpenProjector={onOpenProjector}
+          />
+        )}
+        {screen === 'projector' && projectorIp && (
+          <ProjectorScreen
+            ip={projectorIp}
+            sensitivity={prefs?.defaultSensitivity}
+            onExit={() => setScreen('connect')}
+          />
         )}
         {screen === 'trackpad' && connectionRef.current && (
           <TrackpadScreen

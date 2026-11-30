@@ -55,6 +55,18 @@ never by editing `android/` directly. Changing native config (e.g.
   keyboard toggle and docked key panel; adapts layout in landscape via
   `useIsLandscape`.
 
+- `src/webos/` — LG webOS projector remote; talks straight to the projector, so
+  it is independent of `server/` and the PSK-ECDH protocol. `protocol.ts` is
+  the wire format, `client.ts` the pairing/session state machine (socket
+  factory injected for tests), `socket.ts` the real sockets, `storage.ts` the
+  client key + certificate pin (SecureStore). UI: `components/ProjectorTab.tsx`
+  and `screens/ProjectorScreen.tsx`.
+- `modules/pinned-socket/` — local Expo module (Android). React Native's
+  `WebSocket` cannot accept the projector's self-signed certificate, so this
+  pins its SHA-256 on first pairing. Once paired over TLS the client must never
+  fall back to `ws://`: that would send the client key in the clear. Native
+  code, so adding or changing it needs `expo prebuild` and a new dev build.
+
 ## Known platform gotchas (see also root memory notes)
 
 - mDNS discovery requires `CHANGE_WIFI_MULTICAST_STATE` in the Android

@@ -19,6 +19,7 @@ import { Button } from '../components/Buttons';
 import { Card } from '../components/Card';
 import { GradientHeader } from '../components/GradientHeader';
 import { Icon } from '../components/Icon';
+import { ProjectorTab } from '../components/ProjectorTab';
 import { Slider } from '../components/Slider';
 import { TabBar } from '../components/TabBar';
 import { Connection } from '../connection';
@@ -54,7 +55,7 @@ function createZeroconf(): Zeroconf | null {
   }
 }
 
-type Tab = 'scan' | 'discover' | 'manual' | 'recent' | 'settings';
+type Tab = 'scan' | 'discover' | 'manual' | 'recent' | 'projector' | 'settings';
 
 type ReachStatus = 'checking' | 'ok' | 'fail';
 
@@ -67,6 +68,7 @@ interface Discovered {
 interface Props {
   onConnected: (conn: Connection, info: ServerInfo) => void;
   onPrefsChange?: (prefs: Prefs) => void;
+  onOpenProjector: (ip: string) => void;
 }
 
 function displayName(info: ServerInfo): string {
@@ -82,6 +84,7 @@ const TAB_LABELS: Record<Tab, string> = {
   discover: 'Discover',
   manual: 'Manual',
   recent: 'Recent',
+  projector: 'Projector',
   settings: 'Settings',
 };
 
@@ -90,12 +93,13 @@ const TAB_ICONS: Record<Tab, ComponentProps<typeof Icon>['name']> = {
   discover: 'wifi-outline',
   manual: 'create-outline',
   recent: 'time-outline',
+  projector: 'tv-outline',
   settings: 'settings-outline',
 };
 
 const REFRESH_PROBE_TIMEOUT_MS = 1500;
 
-export default function ConnectScreen({ onConnected, onPrefsChange }: Props) {
+export default function ConnectScreen({ onConnected, onPrefsChange, onOpenProjector }: Props) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('scan');
@@ -540,7 +544,7 @@ export default function ConnectScreen({ onConnected, onPrefsChange }: Props) {
 
   const tabs: Tab[] = ['scan', 'discover', 'manual'];
   if (recent.length > 0) tabs.push('recent');
-  tabs.push('settings');
+  tabs.push('projector', 'settings');
 
   return (
     <View
@@ -564,6 +568,7 @@ export default function ConnectScreen({ onConnected, onPrefsChange }: Props) {
         {tab === 'discover' && renderDiscover()}
         {tab === 'manual' && renderManual()}
         {tab === 'recent' && renderRecent()}
+        {tab === 'projector' && <ProjectorTab onOpen={onOpenProjector} onError={setError} />}
         {tab === 'settings' && renderSettings()}
       </View>
       {busy && (

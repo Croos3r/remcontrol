@@ -16,7 +16,6 @@ local-ip-address = "0.6"
 mdns-sd = "0.13"
 qr2term = "0.3"
 rand = "0.9"
-rand_core = "0.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -26,7 +25,7 @@ toml = "0.8"
 tower = { version = "0.5", features = ["limit"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-x25519-dalek = { version = "2", features = ["static_secrets"] }
+x25519-dalek = { version = "3", features = ["getrandom", "static_secrets"] }
 
 [dev-dependencies]
 tokio-tungstenite = "0.26"

@@ -17,7 +17,6 @@
 
 use chacha20poly1305::{ChaCha20Poly1305, KeyInit, Nonce, aead::Aead};
 use hkdf::Hkdf;
-use rand_core::OsRng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
@@ -171,7 +170,7 @@ impl Default for Handshake {
 impl Handshake {
     pub fn new() -> Self {
         Self {
-            secret: EphemeralSecret::random_from_rng(OsRng),
+            secret: EphemeralSecret::random(),
         }
     }
 

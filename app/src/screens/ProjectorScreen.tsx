@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -6,11 +6,13 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  type StyleProp,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
+  type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,7 +20,7 @@ import { Button } from '../components/Buttons';
 import { Card } from '../components/Card';
 import { Icon, type IconName } from '../components/Icon';
 import { DEFAULT_SENSITIVITY } from '../sensitivity';
-import { radius, spacing, useTheme } from '../theme';
+import { radius, spacing, useIsLandscape, useTheme } from '../theme';
 import { type FailReason, WebOsClient } from '../webos/client';
 import type { Choice, RemoteButton } from '../webos/protocol';
 import { openTvSocket, secureSocketAvailable } from '../webos/socket';
@@ -52,6 +54,7 @@ const SCROLL_SENSITIVITY = 0.2;
 export default function ProjectorScreen({ ip, sensitivity = DEFAULT_SENSITIVITY, onExit }: Props) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const landscape = useIsLandscape();
   const clientRef = useRef<WebOsClient | null>(null);
   const [status, setStatus] = useState<Status>('connecting');
   const [unencrypted, setUnencrypted] = useState(false);
@@ -226,6 +229,8 @@ export default function ProjectorScreen({ ip, sensitivity = DEFAULT_SENSITIVITY,
     backgroundColor: theme.appBg,
     paddingTop: insets.top + spacing.sm,
     paddingBottom: insets.bottom + spacing.sm,
+    paddingLeft: insets.left + spacing.lg,
+    paddingRight: insets.right + spacing.lg,
   };
 
   if (status !== 'ready') {
@@ -252,101 +257,122 @@ export default function ProjectorScreen({ ip, sensitivity = DEFAULT_SENSITIVITY,
     borderColor: theme.border,
   };
 
+  const navigation = (
+    <>
+      <View style={styles.row}>
+        <Key icon="arrow-undo" label="Back" onPress={() => press('BACK')} />
+        <Key icon="home" label="Home" onPress={() => press('HOME')} />
+        <Key icon="settings" label="Projector settings" onPress={() => press('MENU')} />
+      </View>
+      <View style={styles.dpad}>
+        <Key icon="chevron-up" label="Up" repeat onPress={() => press('UP')} />
+        <View style={styles.row}>
+          <Key icon="chevron-back" label="Left" repeat onPress={() => press('LEFT')} />
+          <Key icon="ellipse-outline" label="OK" onPress={() => press('ENTER')} />
+          <Key icon="chevron-forward" label="Right" repeat onPress={() => press('RIGHT')} />
+        </View>
+        <Key icon="chevron-down" label="Down" repeat onPress={() => press('DOWN')} />
+      </View>
+    </>
+  );
+
+  const extras = (
+    <>
+      <View style={[styles.row, styles.wrap]}>
+        <Key
+          icon="volume-low"
+          label="Volume down"
+          repeat
+          onPress={() => run('Volume', (c) => c.volumeDown())}
+        />
+        <Key icon="volume-mute" label="Mute" onPress={() => press('MUTE')} />
+        <Key
+          icon="volume-high"
+          label="Volume up"
+          repeat
+          onPress={() => run('Volume', (c) => c.volumeUp())}
+        />
+        <Key icon="play" label="Play" onPress={() => press('PLAY')} />
+        <Key icon="pause" label="Pause" onPress={() => press('PAUSE')} />
+      </View>
+      <View style={styles.row}>
+        <Button
+          label="Inputs"
+          variant="secondary"
+          onPress={() =>
+            choose(
+              'Inputs',
+              (c) => c.inputs(),
+              (c, id) => c.switchInput(id),
+            )
+          }
+        />
+        <Button
+          label="Apps"
+          variant="secondary"
+          onPress={() =>
+            choose(
+              'Apps',
+              (c) => c.apps(),
+              (c, id) => c.launch(id),
+            )
+          }
+        />
+      </View>
+      <View style={styles.row}>
+        <TextInput
+          style={[styles.input, inputColors]}
+          placeholder="Type on the projector"
+          placeholderTextColor={theme.disabledText}
+          value={text}
+          onChangeText={setText}
+          onSubmitEditing={sendText}
+          submitBehavior="submit"
+        />
+        <Key icon="send" label="Send text" onPress={sendText} />
+        <Key
+          icon="backspace-outline"
+          label="Delete a character"
+          repeat
+          onPress={() => run('Delete', (c) => c.backspace())}
+        />
+        <Key
+          icon="return-down-back"
+          label="Enter"
+          onPress={() => run('Enter', (c) => c.enterKey())}
+        />
+      </View>
+    </>
+  );
+
+  const pad = (
+    <GestureDetector gesture={padGesture}>
+      <View style={[styles.pad, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Text style={[styles.sub, { color: theme.muted }]}>
+          {notice ?? 'Move · tap to click · 2 fingers to scroll'}
+        </Text>
+      </View>
+    </GestureDetector>
+  );
+
   return (
     <View style={[styles.container, frame]}>
       {header}
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.row}>
-          <Key icon="arrow-undo" label="Back" onPress={() => press('BACK')} />
-          <Key icon="home" label="Home" onPress={() => press('HOME')} />
-          <Key icon="settings" label="Projector settings" onPress={() => press('MENU')} />
+      {landscape ? (
+        <View style={styles.columns}>
+          <Controls>{navigation}</Controls>
+          <Controls style={styles.extrasColumn}>{extras}</Controls>
+          {pad}
         </View>
-
-        <View style={styles.dpad}>
-          <Key icon="chevron-up" label="Up" repeat onPress={() => press('UP')} />
-          <View style={styles.row}>
-            <Key icon="chevron-back" label="Left" repeat onPress={() => press('LEFT')} />
-            <Key icon="ellipse-outline" label="OK" onPress={() => press('ENTER')} />
-            <Key icon="chevron-forward" label="Right" repeat onPress={() => press('RIGHT')} />
-          </View>
-          <Key icon="chevron-down" label="Down" repeat onPress={() => press('DOWN')} />
-        </View>
-
-        <View style={styles.row}>
-          <Key
-            icon="volume-low"
-            label="Volume down"
-            repeat
-            onPress={() => run('Volume', (c) => c.volumeDown())}
-          />
-          <Key icon="volume-mute" label="Mute" onPress={() => press('MUTE')} />
-          <Key
-            icon="volume-high"
-            label="Volume up"
-            repeat
-            onPress={() => run('Volume', (c) => c.volumeUp())}
-          />
-          <Key icon="play" label="Play" onPress={() => press('PLAY')} />
-          <Key icon="pause" label="Pause" onPress={() => press('PAUSE')} />
-        </View>
-
-        <View style={styles.row}>
-          <Button
-            label="Inputs"
-            variant="secondary"
-            onPress={() =>
-              choose(
-                'Inputs',
-                (c) => c.inputs(),
-                (c, id) => c.switchInput(id),
-              )
-            }
-          />
-          <Button
-            label="Apps"
-            variant="secondary"
-            onPress={() =>
-              choose(
-                'Apps',
-                (c) => c.apps(),
-                (c, id) => c.launch(id),
-              )
-            }
-          />
-        </View>
-
-        <View style={styles.row}>
-          <TextInput
-            style={[styles.input, inputColors]}
-            placeholder="Type on the projector"
-            placeholderTextColor={theme.disabledText}
-            value={text}
-            onChangeText={setText}
-            onSubmitEditing={sendText}
-            submitBehavior="submit"
-          />
-          <Key icon="send" label="Send text" onPress={sendText} />
-          <Key
-            icon="backspace-outline"
-            label="Delete a character"
-            repeat
-            onPress={() => run('Delete', (c) => c.backspace())}
-          />
-          <Key
-            icon="return-down-back"
-            label="Enter"
-            onPress={() => run('Enter', (c) => c.enterKey())}
-          />
-        </View>
-      </ScrollView>
-
-      <GestureDetector gesture={padGesture}>
-        <View style={[styles.pad, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Text style={[styles.sub, { color: theme.muted }]}>
-            {notice ?? 'Move · tap to click · 2 fingers to scroll'}
-          </Text>
-        </View>
-      </GestureDetector>
+      ) : (
+        <>
+          <Controls>
+            {navigation}
+            {extras}
+          </Controls>
+          {pad}
+        </>
+      )}
 
       <Modal
         visible={picker !== null}
@@ -382,8 +408,23 @@ export default function ProjectorScreen({ ip, sensitivity = DEFAULT_SENSITIVITY,
   );
 }
 
+/** A group of keys that takes only the space it needs and scrolls if cramped,
+ * leaving the rest of the screen to the touchpad. */
+function Controls({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <ScrollView
+      style={[styles.controls, style]}
+      contentContainerStyle={styles.scroll}
+      keyboardShouldPersistTaps="handled"
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
 type Pick = (client: WebOsClient, id: string) => Promise<void>;
 
+const KEY_SIZE = 52;
 const REPEAT_DELAY_MS = 400;
 const REPEAT_EVERY_MS = 150;
 
@@ -432,7 +473,10 @@ function Key({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingHorizontal: spacing.lg, gap: spacing.md },
+  container: { flex: 1, gap: spacing.md },
+  columns: { flex: 1, flexDirection: 'row', gap: spacing.md },
+  controls: { flexGrow: 0, flexShrink: 1 },
+  extrasColumn: { width: 5 * KEY_SIZE + 4 * spacing.sm, flexShrink: 0 },
   fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   title: { fontSize: 17, fontWeight: '700' },
@@ -441,10 +485,11 @@ const styles = StyleSheet.create({
   status: { fontSize: 16, textAlign: 'center' },
   scroll: { gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  wrap: { flexWrap: 'wrap' },
   dpad: { alignItems: 'center', gap: spacing.sm },
   key: {
-    width: 52,
-    height: 52,
+    width: KEY_SIZE,
+    height: KEY_SIZE,
     borderRadius: radius.lg,
     borderWidth: 1,
     alignItems: 'center',
@@ -452,7 +497,8 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    height: 52,
+    minWidth: 0,
+    height: KEY_SIZE,
     paddingHorizontal: spacing.md,
     fontSize: 16,
     borderWidth: 1,
@@ -460,7 +506,9 @@ const styles = StyleSheet.create({
   },
   pad: {
     flex: 1,
+    minWidth: 96,
     minHeight: 120,
+    padding: spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,

@@ -43,7 +43,11 @@ const reply = (s: Fake, message: object) => s.onmessage?.(JSON.stringify(message
 
 function toRegister(s: Fake, fingerprint: string | null = PIN) {
   s.onopen?.(fingerprint);
-  reply(s, { type: 'hello', id: 'hello', payload: {} });
+  // As recorded from a PF50KS (webOS 4.1): the greeting carries no id.
+  reply(s, {
+    type: 'hello',
+    payload: { protocolVersion: 1, deviceType: 'tv', deviceOS: 'webOS', deviceOSVersion: '4.1.0' },
+  });
   reply(s, { type: 'error', id: 'sysinfo', error: '401', payload: {} });
 }
 
@@ -93,6 +97,27 @@ describe('pairing', () => {
     expect(events.onFail).not.toHaveBeenCalled();
     reply(sockets[0], { type: 'registered', id: 'register_0', payload: { 'client-key': 'k1' } });
     expect(events.onPaired).toHaveBeenCalledWith({ clientKey: 'k1', pin: PIN });
+  });
+
+  it('pairs even if no handshake reply carries an id', () => {
+    const { client, sockets, events } = setup();
+    client.connect();
+    const main = sockets[0];
+    main.onopen?.(PIN);
+    reply(main, { type: 'hello', payload: {} });
+    reply(main, { type: 'response', payload: {} });
+    reply(main, { type: 'response', payload: { pairingType: 'PROMPT' } });
+    expect(events.onPrompt).toHaveBeenCalledOnce();
+    reply(main, { type: 'registered', payload: { 'client-key': 'k1' } });
+    expect(events.onPaired).toHaveBeenCalledWith({ clientKey: 'k1', pin: PIN });
+  });
+
+  it('waits for the hello instead of advancing on an unrelated message', () => {
+    const { client, sockets } = setup();
+    client.connect();
+    sockets[0].onopen?.(PIN);
+    reply(sockets[0], { type: 'response', payload: {} });
+    expect(sockets[0].sent).toHaveLength(1);
   });
 
   it('fails when the user declines', () => {

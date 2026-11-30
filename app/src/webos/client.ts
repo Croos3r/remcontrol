@@ -1,6 +1,5 @@
 import {
   type Choice,
-  HELLO_ID,
   helloMessage,
   isPrivateIpv4,
   isTrustedPointerUrl,
@@ -9,7 +8,6 @@ import {
   parseInputs,
   parseMessage,
   pointer,
-  REGISTER_ID,
   type RemoteButton,
   registerMessage,
   requestMessage,
@@ -195,13 +193,17 @@ export class WebOsClient {
   }
 
   private handle(message: SsapMessage): void {
-    if (this.step === 'hello' && message.id === HELLO_ID) {
+    // Until registered only one message is ever outstanding, so match the reply
+    // by type: webOS leaves the id out of its hello.
+    if (this.step === 'hello') {
+      if (message.type !== 'hello') return;
       // Newer webOS wants system info requested before registration. Its
       // answer (even an error) is irrelevant to us.
       this.advance('info', requestMessage(SYSTEM_INFO_ID, 'system/getSystemInfo'));
-    } else if (this.step === 'info' && message.id === SYSTEM_INFO_ID) {
+    } else if (this.step === 'info') {
+      if (message.type !== 'response' && message.type !== 'error') return;
       this.advance('register', registerMessage(this.credentials?.clientKey ?? null));
-    } else if (this.step === 'register' && message.id === REGISTER_ID) {
+    } else if (this.step === 'register') {
       this.handleRegistration(message);
     } else if (message.id) {
       this.settle(message.id, message);

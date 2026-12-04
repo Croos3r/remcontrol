@@ -12,6 +12,7 @@ export const REGISTER_ID = 'register_0';
  * LG test signature that other clients ship, and we are not LG's app. */
 const PERMISSIONS = [
   'CONTROL_AUDIO',
+  'CONTROL_TV_SCREEN',
   'CONTROL_INPUT_JOYSTICK',
   'CONTROL_INPUT_MEDIA_PLAYBACK',
   'CONTROL_INPUT_TEXT',
@@ -21,7 +22,11 @@ const PERMISSIONS = [
   'LAUNCH',
   'READ_INPUT_DEVICE_LIST',
   'READ_INSTALLED_APPS',
+  'READ_NETWORK_STATE',
 ];
+
+/** SSDP search target that webOS devices answer for remote-control clients. */
+export const SSDP_SERVICE = 'urn:lge-com:service:webos-second-screen:1';
 
 export type RemoteButton =
   | 'UP'
@@ -58,6 +63,11 @@ export function helloMessage(): string {
 
 export function requestMessage(id: string, uri: string, payload: object = {}): string {
   return JSON.stringify({ id, type: 'request', uri: `ssap://${uri}`, payload });
+}
+
+/** Unlike a request, the peer answers a subscription again on every change. */
+export function subscribeMessage(id: string, uri: string): string {
+  return JSON.stringify({ id, type: 'subscribe', uri: `ssap://${uri}`, payload: {} });
 }
 
 export function registerMessage(clientKey: string | null): string {
@@ -135,6 +145,64 @@ export function parseApps(payload: Record<string, unknown>): Choice[] {
 
 export function parseInputs(payload: Record<string, unknown>): Choice[] {
   return parseChoices(payload.devices, 'label');
+}
+
+export interface Volume {
+  level: number;
+  muted: boolean;
+}
+
+/** webOS 4 puts the fields at the top level; later versions nest them in
+ * `volumeStatus` and rename `muted` to `muteStatus`. */
+export function parseVolume(payload: Record<string, unknown>): Volume | null {
+  const source = isRecord(payload.volumeStatus) ? payload.volumeStatus : payload;
+  const level = source.volume;
+  if (typeof level !== 'number' || !Number.isFinite(level) || level < 0) return null;
+  const muted = source.muteStatus ?? source.muted ?? source.mute;
+  return { level: Math.round(level), muted: muted === true };
+}
+
+const MAX_NAME_LENGTH = 64;
+
+/** Printable text only: these strings come from the network and end up on screen. */
+export function cleanName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const name = value
+    .replace(/\p{Cc}/gu, '')
+    .trim()
+    .slice(0, MAX_NAME_LENGTH);
+  return name || null;
+}
+
+export function parseModelName(payload: Record<string, unknown>): string | null {
+  return cleanName(payload.modelName);
+}
+
+/** MAC addresses of the projector's wired and Wi-Fi interfaces, for Wake-on-LAN. */
+export function parseMacs(payload: Record<string, unknown>): string[] {
+  const macs: string[] = [];
+  for (const key of ['wiredInfo', 'wifiInfo']) {
+    const info = payload[key];
+    if (!isRecord(info)) continue;
+    const mac = normalizeMac(info.macAddress);
+    if (mac && !macs.includes(mac)) macs.push(mac);
+  }
+  return macs;
+}
+
+/** Lowercase colon form, or null for anything that is not a usable unicast MAC. */
+export function normalizeMac(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const match =
+    /^([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})[:-]?([0-9a-f]{2})$/i.exec(
+      value.trim(),
+    );
+  if (!match) return null;
+  const bytes = match.slice(1).map((b) => b.toLowerCase());
+  if (bytes.every((b) => b === '00') || bytes.every((b) => b === 'ff')) return null;
+  // Multicast bit set: not a network card.
+  if (Number.parseInt(bytes[0], 16) & 1) return null;
+  return bytes.join(':');
 }
 
 function parseChoices(list: unknown, titleKey: string): Choice[] {

@@ -183,6 +183,24 @@ describe('transport choice', () => {
     expect(events.onFail).toHaveBeenCalledExactlyOnceWith('cert-changed');
   });
 
+  it('offers TLS again to a projector paired in cleartext, as a first contact', () => {
+    const { client, sockets, events } = setup({ clientKey: 'k', pin: null });
+    client.connect();
+    expect(sockets[0].url).toBe(`wss://${IP}:3001`);
+    expect(sockets[0].pin).toBeNull();
+    toRegister(sockets[0]);
+    expect(last(sockets[0]).payload['client-key']).toBe('k');
+    reply(sockets[0], { type: 'registered', payload: {} });
+    expect(events.onPaired).toHaveBeenCalledWith({ clientKey: 'k', pin: PIN });
+  });
+
+  it('keeps a cleartext pairing working when TLS is still refused', () => {
+    const { client, sockets } = setup({ clientKey: 'k', pin: null });
+    client.connect();
+    sockets[0].onclose?.('refused');
+    expect(sockets.map((s) => s.url)).toEqual([`wss://${IP}:3001`, `ws://${IP}:3000`]);
+  });
+
   it('uses only ws when the native TLS module is missing', () => {
     const { client, sockets } = setup(null, false);
     client.connect();
@@ -266,6 +284,115 @@ describe('input socket', () => {
     ctx.client.close();
     ctx.client.button('UP');
     expect(ctx.sockets[1].sent).toEqual([]);
+  });
+});
+
+describe('projector details', () => {
+  it('keeps the model from a system info answered before registration', () => {
+    const { client, sockets } = setup();
+    client.connect();
+    const main = sockets[0];
+    main.onopen?.(PIN);
+    reply(main, { type: 'hello', payload: {} });
+    reply(main, { type: 'response', id: 'sysinfo', payload: { modelName: 'PF50KS' } });
+    expect(client.modelName).toBe('PF50KS');
+  });
+
+  it('asks for the model again once paired', async () => {
+    const ctx = setup();
+    const main = await toReady(ctx);
+    const model = ctx.client.systemInfo();
+    expect(last(main).uri).toBe('ssap://system/getSystemInfo');
+    reply(main, { type: 'response', id: last(main).id, payload: { modelName: 'PF50KS' } });
+    await expect(model).resolves.toBe('PF50KS');
+    expect(ctx.client.modelName).toBe('PF50KS');
+  });
+
+  it('reads MAC addresses from the network info', async () => {
+    const ctx = setup();
+    const main = await toReady(ctx);
+    const macs = ctx.client.macs();
+    expect(last(main).uri).toBe('ssap://com.webos.service.connectionmanager/getinfo');
+    reply(main, {
+      type: 'response',
+      id: last(main).id,
+      payload: { returnValue: true, wifiInfo: { macAddress: 'A8:B5:C2:00:00:02' } },
+    });
+    await expect(macs).resolves.toEqual(['a8:b5:c2:00:00:02']);
+  });
+});
+
+describe('screen', () => {
+  it('falls back to the webOS 4 path when the newer one is refused', async () => {
+    const ctx = setup();
+    const main = await toReady(ctx);
+    const off = ctx.client.screenOff();
+    const first = last(main);
+    expect(first.uri).toBe('ssap://com.webos.service.tvpower/power/turnOffScreen');
+    expect(first.payload).toEqual({ standbyMode: 'active' });
+    reply(main, { type: 'error', id: first.id, error: '404 no such service', payload: {} });
+    await vi.advanceTimersByTimeAsync(0);
+    const second = last(main);
+    expect(second.uri).toBe('ssap://com.webos.service.tv.power/turnOffScreen');
+    reply(main, { type: 'response', id: second.id, payload: { returnValue: true } });
+    await expect(off).resolves.toBeUndefined();
+  });
+
+  it('reports failure when both paths are refused', async () => {
+    const ctx = setup();
+    const main = await toReady(ctx);
+    const on = ctx.client.screenOn();
+    reply(main, { type: 'error', id: last(main).id, error: '401', payload: {} });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(last(main).uri).toBe('ssap://com.webos.service.tv.power/turnOnScreen');
+    reply(main, { type: 'error', id: last(main).id, error: '401 denied', payload: {} });
+    await expect(on).rejects.toThrow('401 denied');
+  });
+});
+
+describe('volume subscription', () => {
+  it('reports the volume on every update until closed', async () => {
+    const ctx = setup();
+    const main = await toReady(ctx);
+    const onChange = vi.fn();
+    ctx.client.subscribeVolume(onChange);
+    const sub = last(main);
+    expect(sub).toMatchObject({ type: 'subscribe', uri: 'ssap://audio/getVolume' });
+    reply(main, { type: 'response', id: sub.id, payload: { volume: 10, muted: false } });
+    reply(main, { type: 'response', id: sub.id, payload: { volume: 11, muted: false } });
+    reply(main, {
+      type: 'response',
+      id: sub.id,
+      payload: { volumeStatus: { volume: 11, muteStatus: true } },
+    });
+    expect(onChange.mock.calls.map(([v]) => v)).toEqual([
+      { level: 10, muted: false },
+      { level: 11, muted: false },
+      { level: 11, muted: true },
+    ]);
+    ctx.client.close();
+    reply(main, { type: 'response', id: sub.id, payload: { volume: 12 } });
+    expect(onChange).toHaveBeenCalledTimes(3);
+  });
+
+  it('goes quiet when the projector refuses it', async () => {
+    const ctx = setup();
+    const main = await toReady(ctx);
+    const onChange = vi.fn();
+    ctx.client.subscribeVolume(onChange);
+    const id = last(main).id;
+    reply(main, { type: 'error', id, error: '401', payload: {} });
+    reply(main, { type: 'response', id, payload: { volume: 3 } });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(ctx.client.ready).toBe(true);
+  });
+
+  it('is not sent before the session is ready', () => {
+    const { client, sockets } = setup();
+    client.connect();
+    sockets[0].onopen?.(PIN);
+    client.subscribeVolume(vi.fn());
+    expect(sockets[0].sent.map((d) => JSON.parse(d).type)).toEqual(['hello']);
   });
 });
 

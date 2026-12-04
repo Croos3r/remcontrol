@@ -13,6 +13,7 @@ import TrackpadScreen from './src/screens/TrackpadScreen';
 import { loadLastConnection } from './src/storage';
 import { useTheme } from './src/theme';
 import type { ServerInfo } from './src/types';
+import type { FoundProjector } from './src/webos/lan';
 
 type Screen = 'restoring' | 'connect' | 'trackpad' | 'projector';
 
@@ -20,7 +21,7 @@ export default function App() {
   const theme = useTheme();
   const [screen, setScreen] = useState<Screen>('restoring');
   const [prefs, setPrefs] = useState<Prefs | null>(null);
-  const [projectorIp, setProjectorIp] = useState<string | null>(null);
+  const [projector, setProjector] = useState<FoundProjector | null>(null);
   const connectionRef = useRef<Connection | null>(null);
 
   useEffect(() => {
@@ -75,8 +76,8 @@ export default function App() {
     setScreen('trackpad');
   };
 
-  const onOpenProjector = (ip: string) => {
-    setProjectorIp(ip);
+  const onOpenProjector = (target: FoundProjector) => {
+    setProjector(target);
     setScreen('projector');
   };
 
@@ -120,9 +121,10 @@ export default function App() {
             onOpenProjector={onOpenProjector}
           />
         )}
-        {screen === 'projector' && projectorIp && (
+        {screen === 'projector' && projector && (
           <ProjectorScreen
-            ip={projectorIp}
+            ip={projector.ip}
+            found={projector}
             sensitivity={prefs?.defaultSensitivity}
             onExit={() => setScreen('connect')}
           />

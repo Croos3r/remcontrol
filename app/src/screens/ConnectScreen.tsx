@@ -29,6 +29,7 @@ import { MAX_SENSITIVITY, MIN_SENSITIVITY, SENSITIVITY_STEP } from '../sensitivi
 import { forgetConnection, loadRecentConnections, saveConnection } from '../storage';
 import { radius, spacing, useTheme } from '../theme';
 import type { ServerInfo } from '../types';
+import type { FoundProjector } from '../webos/lan';
 
 const LOGO = require('../../assets/brand/logo.png');
 
@@ -68,7 +69,7 @@ interface Discovered {
 interface Props {
   onConnected: (conn: Connection, info: ServerInfo) => void;
   onPrefsChange?: (prefs: Prefs) => void;
-  onOpenProjector: (ip: string) => void;
+  onOpenProjector: (projector: FoundProjector) => void;
 }
 
 function displayName(info: ServerInfo): string {

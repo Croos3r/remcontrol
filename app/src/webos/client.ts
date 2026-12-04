@@ -6,13 +6,18 @@ import {
   mainUrl,
   parseApps,
   parseInputs,
+  parseMacs,
   parseMessage,
+  parseModelName,
+  parseVolume,
   pointer,
   type RemoteButton,
   registerMessage,
   requestMessage,
   type SsapMessage,
   SYSTEM_INFO_ID,
+  subscribeMessage,
+  type Volume,
 } from './protocol';
 
 export interface TvSocket {
@@ -65,12 +70,25 @@ const STEP_TIMEOUT_MS = 10000;
 /** The projector cancels its own prompt after 120s; wait slightly longer. */
 const PROMPT_TIMEOUT_MS = 130000;
 
+/** webOS moved the screen calls between versions; the first is the newer path,
+ * the second the webOS 4 one. Each is tried in turn. */
+const SCREEN_OFF_URIS = [
+  'com.webos.service.tvpower/power/turnOffScreen',
+  'com.webos.service.tv.power/turnOffScreen',
+];
+const SCREEN_ON_URIS = [
+  'com.webos.service.tvpower/power/turnOnScreen',
+  'com.webos.service.tv.power/turnOnScreen',
+];
+
 export class WebOsClient {
   private main: TvSocket | null = null;
   private input: TvSocket | null = null;
   private step: Step = 'idle';
   private timer: ReturnType<typeof setTimeout> | null = null;
   private pending = new Map<string, Pending>();
+  private subscriptions = new Map<string, (message: SsapMessage) => void>();
+  private model: string | null = null;
   private nextId = 1;
   private pin: string | null = null;
   private secure = false;
@@ -88,6 +106,11 @@ export class WebOsClient {
     return this.step === 'ready';
   }
 
+  /** Model name, if the projector answered the system info request. */
+  get modelName(): string | null {
+    return this.model;
+  }
+
   connect(): void {
     this.close();
     if (!isPrivateIpv4(this.ip)) {
@@ -95,8 +118,11 @@ export class WebOsClient {
       return;
     }
     // Once paired over TLS, never fall back: a network attacker could block
-    // port 3001 to make us send the client key in the clear.
-    if (this.credentials) this.open([this.credentials.pin !== null]);
+    // port 3001 to make us send the client key in the clear. A projector
+    // paired in cleartext is offered TLS again each time, so a firmware update
+    // that adds it upgrades the pairing; its key was already exposed, so first
+    // contact over TLS gives nothing away.
+    if (this.credentials?.pin) this.open([true]);
     else this.open(this.secureAvailable ? [true, false] : [false]);
   }
 
@@ -111,6 +137,7 @@ export class WebOsClient {
       p.reject(new Error('closed'));
     }
     this.pending.clear();
+    this.subscriptions.clear();
   }
 
   button(name: RemoteButton): void {
@@ -155,6 +182,39 @@ export class WebOsClient {
   }
   async switchInput(inputId: string): Promise<void> {
     await this.request('tv/switchInput', { inputId });
+  }
+  /** Blanks the picture but keeps the projector on the network, unlike power off. */
+  async screenOff(): Promise<void> {
+    await this.requestFirst(SCREEN_OFF_URIS, { standbyMode: 'active' });
+  }
+  async screenOn(): Promise<void> {
+    await this.requestFirst(SCREEN_ON_URIS, { standbyMode: 'active' });
+  }
+  async systemInfo(): Promise<string | null> {
+    const model = parseModelName(await this.request('system/getSystemInfo'));
+    if (model) this.model = model;
+    return model;
+  }
+  /** MAC addresses for Wake-on-LAN. */
+  async macs(): Promise<string[]> {
+    return parseMacs(await this.request('com.webos.service.connectionmanager/getinfo'));
+  }
+
+  /** Calls `onChange` with the current volume, then on every change, until the
+   * connection closes. A projector that refuses the subscription stays silent. */
+  subscribeVolume(onChange: (volume: Volume) => void): void {
+    const main = this.main;
+    if (!main || this.step !== 'ready') return;
+    const id = `sub_${this.nextId++}`;
+    this.subscriptions.set(id, (message) => {
+      if (message.type === 'error' || message.payload.returnValue === false) {
+        this.subscriptions.delete(id);
+        return;
+      }
+      const volume = parseVolume(message.payload);
+      if (volume) onChange(volume);
+    });
+    main.send(subscribeMessage(id, 'audio/getVolume'));
   }
 
   private open([secure, ...fallbacks]: boolean[]): void {
@@ -202,11 +262,14 @@ export class WebOsClient {
       this.advance('info', requestMessage(SYSTEM_INFO_ID, 'system/getSystemInfo'));
     } else if (this.step === 'info') {
       if (message.type !== 'response' && message.type !== 'error') return;
+      if (message.type === 'response') this.model = parseModelName(message.payload) ?? this.model;
       this.advance('register', registerMessage(this.credentials?.clientKey ?? null));
     } else if (this.step === 'register') {
       this.handleRegistration(message);
     } else if (message.id) {
-      this.settle(message.id, message);
+      const subscription = this.subscriptions.get(message.id);
+      if (subscription) subscription(message);
+      else this.settle(message.id, message);
     }
   }
 
@@ -280,6 +343,20 @@ export class WebOsClient {
       this.pending.set(id, { resolve, reject, timer });
       main.send(requestMessage(id, uri, payload));
     });
+  }
+
+  private async requestFirst(uris: string[], payload: object): Promise<void> {
+    let failure: unknown = new Error('request refused');
+    for (const uri of uris) {
+      try {
+        await this.request(uri, payload);
+        return;
+      } catch (error) {
+        failure = error;
+        if (!this.ready) break;
+      }
+    }
+    throw failure;
   }
 
   private settle(id: string, message: SsapMessage): void {

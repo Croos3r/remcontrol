@@ -1,25 +1,52 @@
-import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  type StyleProp,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { radius, spacing, useTheme } from '../theme';
+import { discoverProjectors, type FoundProjector, lanAvailable } from '../webos/lan';
 import { isPrivateIpv4 } from '../webos/protocol';
-import { forgetProjector, loadProjectors } from '../webos/storage';
+import {
+  forgetProjector,
+  loadProjectors,
+  projectorTitle,
+  type SavedProjector,
+} from '../webos/storage';
 import { Button } from './Buttons';
 import { Card } from './Card';
 import { Icon } from './Icon';
 
 interface Props {
-  onOpen: (ip: string) => void;
+  onOpen: (projector: FoundProjector) => void;
   onError: (message: string | null) => void;
 }
 
 export function ProjectorTab({ onOpen, onError }: Props) {
   const theme = useTheme();
   const [ip, setIp] = useState('');
-  const [saved, setSaved] = useState<string[]>([]);
+  const [saved, setSaved] = useState<SavedProjector[]>([]);
+  const [found, setFound] = useState<FoundProjector[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const search = useCallback(() => {
+    if (!lanAvailable) return;
+    setSearching(true);
+    discoverProjectors()
+      .then(setFound, () => setFound([]))
+      .finally(() => setSearching(false));
+  }, []);
 
   useEffect(() => {
     void loadProjectors().then(setSaved);
-  }, []);
+    search();
+  }, [search]);
 
   const submit = () => {
     const address = ip.trim();
@@ -28,38 +55,67 @@ export function ProjectorTab({ onOpen, onError }: Props) {
       return;
     }
     onError(null);
-    onOpen(address);
+    onOpen({ ip: address });
   };
+
+  const nearby = found.filter((f) => !saved.some((s) => s.ip === f.ip));
 
   return (
     <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-      {saved.map((address) => (
-        <View key={address} style={styles.row}>
-          <TouchableOpacity
+      {saved.map((projector) => (
+        <View key={projector.ip} style={styles.row}>
+          <ProjectorCard
+            projector={projector}
             style={styles.fill}
-            accessibilityRole="button"
-            onPress={() => onOpen(address)}
-          >
-            <Card style={styles.card}>
-              <Icon name="tv-outline" size={22} color={theme.primary} />
-              <View style={styles.fill}>
-                <Text style={[styles.name, { color: theme.text }]}>LG projector</Text>
-                <Text style={[styles.address, { color: theme.muted }]}>{address}</Text>
-              </View>
-              <Icon name="chevron-forward" size={20} color={theme.muted} />
-            </Card>
-          </TouchableOpacity>
+            onPress={() => onOpen(projector)}
+          />
           <TouchableOpacity
             style={[styles.forget, { borderColor: theme.border }]}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="Forget projector"
-            onPress={() => void forgetProjector(address).then(setSaved)}
+            accessibilityLabel={`Forget ${projectorTitle(projector)}`}
+            onPress={() => void forgetProjector(projector.ip).then(setSaved)}
           >
             <Icon name="close" size={16} color={theme.muted} />
           </TouchableOpacity>
         </View>
       ))}
+
+      {lanAvailable && (
+        <>
+          <View style={styles.heading}>
+            <Text style={[styles.headingText, { color: theme.muted }]}>Nearby</Text>
+            {searching ? (
+              <ActivityIndicator size="small" color={theme.primary} />
+            ) : (
+              <TouchableOpacity
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Search again"
+                onPress={search}
+              >
+                <Icon name="refresh" size={18} color={theme.primary} />
+              </TouchableOpacity>
+            )}
+          </View>
+          {nearby.map((projector) => (
+            <ProjectorCard
+              key={projector.ip}
+              projector={projector}
+              onPress={() => {
+                onError(null);
+                onOpen(projector);
+              }}
+            />
+          ))}
+          {!searching && nearby.length === 0 && (
+            <Text style={[styles.hint, { color: theme.muted }]}>
+              {found.length > 0 ? 'No other projector found.' : 'No projector found.'}
+            </Text>
+          )}
+        </>
+      )}
+
       <TextInput
         style={[
           styles.input,
@@ -76,9 +132,38 @@ export function ProjectorTab({ onOpen, onError }: Props) {
       />
       <Button label="Connect projector" onPress={submit} />
       <Text style={[styles.hint, { color: theme.muted }]}>
-        For LG projectors running webOS. Turn it on first, then find its IP in its network settings.
+        For LG projectors running webOS. Turn it on first. If it is not listed, find its IP in its
+        network settings.
       </Text>
     </ScrollView>
+  );
+}
+
+function ProjectorCard({
+  projector,
+  onPress,
+  style,
+}: {
+  projector: FoundProjector;
+  onPress: () => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const theme = useTheme();
+  const subtitle =
+    projector.name && projector.model ? `${projector.model} · ${projector.ip}` : projector.ip;
+  return (
+    <TouchableOpacity style={style} accessibilityRole="button" onPress={onPress}>
+      <Card style={styles.card}>
+        <Icon name="tv-outline" size={22} color={theme.primary} />
+        <View style={styles.fill}>
+          <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
+            {projectorTitle(projector)}
+          </Text>
+          <Text style={[styles.address, { color: theme.muted }]}>{subtitle}</Text>
+        </View>
+        <Icon name="chevron-forward" size={20} color={theme.muted} />
+      </Card>
+    </TouchableOpacity>
   );
 }
 
@@ -89,6 +174,13 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
   name: { fontSize: 16, fontWeight: '700' },
   address: { fontSize: 13, marginTop: 2 },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.sm,
+  },
+  headingText: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase' },
   forget: {
     width: 34,
     height: 34,

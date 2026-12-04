@@ -58,14 +58,25 @@ never by editing `android/` directly. Changing native config (e.g.
 - `src/webos/` — LG webOS projector remote; talks straight to the projector, so
   it is independent of `server/` and the PSK-ECDH protocol. `protocol.ts` is
   the wire format, `client.ts` the pairing/session state machine (socket
-  factory injected for tests), `socket.ts` the real sockets, `storage.ts` the
-  client key + certificate pin (SecureStore). UI: `components/ProjectorTab.tsx`
-  and `screens/ProjectorScreen.tsx`.
+  factory injected for tests), `socket.ts` the real sockets, `lan.ts` SSDP
+  discovery, Wake-on-LAN and volume-key capture, `storage.ts` the client key +
+  certificate pin (SecureStore) and the projector list with name/model/MACs
+  (AsyncStorage; still reads the bare-IP list of 1.4). UI:
+  `components/ProjectorTab.tsx` and `screens/ProjectorScreen.tsx`.
+- The SSAP manifest's permission list (`protocol.ts`) is part of the pairing:
+  changing it makes already-paired projectors show the pairing prompt again.
 - `modules/pinned-socket/` — local Expo module (Android). React Native's
   `WebSocket` cannot accept the projector's self-signed certificate, so this
   pins its SHA-256 on first pairing. Once paired over TLS the client must never
   fall back to `ws://`: that would send the client key in the clear. Native
   code, so adding or changing it needs `expo prebuild` and a new dev build.
+  The same Gradle library holds a second module, `ProjectorLan`
+  (`fr.dorianmoy.projectorlan`): SSDP search, Wake-on-LAN, and a
+  `ReactActivityHandler` (registered by `ProjectorLanPackage`, which Expo
+  autolinking finds by its `Package.kt` suffix) that hands the volume keys to
+  JS while the projector remote is open. `Ssdp.kt` and `WakeOnLan.kt` stay free
+  of Android types. JS loads both modules with `requireOptionalNativeModule`,
+  so an older dev build just hides these features.
 
 ## Known platform gotchas (see also root memory notes)
 

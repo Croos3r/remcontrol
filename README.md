@@ -50,13 +50,23 @@ on launch.
 ## LG projector (webOS)
 
 The **Projector** tab controls an LG webOS projector directly over the LAN; the
-PC server is not involved. Turn the projector on, enter its IP address, and
-accept the request it shows. Power-on is not supported: a projector that is off
+PC server is not involved. Turn the projector on, pick it from the **Nearby**
+list (or enter its IP address), and accept the request it shows.
+
+While the remote is open, the phone's volume keys change the projector's
+volume, and the mute key shows the current level. The eye key blanks the
+picture without powering off, so the projector stays reachable.
+
+Power-on uses Wake-on-LAN. After the first pairing the app learns the
+projector's MAC address, and a projector that does not answer gets a **Turn
+on projector** button. It only works if the projector allows network wake-up
+(on LG: *Mobile TV On* or *Quick Start+*); a projector that is fully off
 usually leaves the network.
 
 The connection uses TLS and pins the projector's certificate on first pairing.
 Older firmware without TLS falls back to an unencrypted connection, which the
-remote screen labels as such.
+remote screen labels as such. A projector paired that way is offered TLS again
+on every connection and switches to it once its firmware supports it.
 
 ## Gestures
 

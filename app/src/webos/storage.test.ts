@@ -24,7 +24,14 @@ vi.mock('expo-secure-store', () => ({
   },
 }));
 
-import { forgetProjector, loadCredentials, loadProjectors, saveProjector } from './storage';
+import {
+  forgetProjector,
+  loadCredentials,
+  loadProjectors,
+  projectorTitle,
+  saveProjector,
+  updateProjector,
+} from './storage';
 
 const CREDS = { clientKey: 'secret-key', pin: 'ab'.repeat(32) };
 
@@ -44,7 +51,49 @@ describe('projector storage', () => {
     await saveProjector('192.168.1.50', CREDS);
     await saveProjector('192.168.1.51', CREDS);
     await saveProjector('192.168.1.50', CREDS);
-    expect(await loadProjectors()).toEqual(['192.168.1.50', '192.168.1.51']);
+    expect(await loadProjectors()).toEqual([{ ip: '192.168.1.50' }, { ip: '192.168.1.51' }]);
+  });
+
+  it('reads the bare IP list that 1.4 wrote', async () => {
+    store.set('remcontrol:projectors', '["192.168.1.50","8.8.8.8",3,"192.168.1.50"]');
+    expect(await loadProjectors()).toEqual([{ ip: '192.168.1.50' }]);
+  });
+
+  it('keeps name, model and MACs across saves, and only overwrites what is given', async () => {
+    await saveProjector('192.168.1.50', CREDS, { name: 'Living room', model: 'PF50KS' });
+    await updateProjector('192.168.1.50', { macs: ['AA-BB-CC-DD-EE-FF'], name: undefined });
+    await saveProjector('192.168.1.50', CREDS, { model: undefined });
+    expect(await loadProjectors()).toEqual([
+      { ip: '192.168.1.50', name: 'Living room', model: 'PF50KS', macs: ['aa:bb:cc:dd:ee:ff'] },
+    ]);
+  });
+
+  it('does not let concurrent writes undo each other', async () => {
+    await Promise.all([
+      saveProjector('192.168.1.50', CREDS),
+      saveProjector('192.168.1.51', CREDS),
+      updateProjector('192.168.1.50', { model: 'PF50KS' }),
+    ]);
+    expect(await loadProjectors()).toEqual([
+      { ip: '192.168.1.51' },
+      { ip: '192.168.1.50', model: 'PF50KS' },
+    ]);
+  });
+
+  it('drops invalid details from storage', async () => {
+    store.set(
+      'remcontrol:projectors',
+      JSON.stringify([
+        { ip: '192.168.1.50', name: '\u0007', model: 7, macs: ['nope', 'ff:ff:ff:ff:ff:ff'] },
+      ]),
+    );
+    expect(await loadProjectors()).toEqual([{ ip: '192.168.1.50' }]);
+  });
+
+  it('titles a projector by name, then model', () => {
+    expect(projectorTitle({ name: 'Den', model: 'PF50KS' })).toBe('Den');
+    expect(projectorTitle({ model: 'PF50KS' })).toBe('PF50KS');
+    expect(projectorTitle({})).toBe('LG projector');
   });
 
   it('forgets both the entry and its secret', async () => {

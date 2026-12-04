@@ -1,6 +1,9 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["fr.dorianmoy.pinnedsocket.PinnedSocketModule"]
+    "modules": [
+      "fr.dorianmoy.pinnedsocket.PinnedSocketModule",
+      "fr.dorianmoy.projectorlan.ProjectorLanModule"
+    ]
   }
 }

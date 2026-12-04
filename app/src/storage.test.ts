@@ -32,6 +32,7 @@ import {
   forgetConnection,
   loadLastConnection,
   loadRecentConnections,
+  restoreConnection,
   saveConnection,
 } from './storage';
 import type { ServerInfo } from './types';
@@ -162,6 +163,30 @@ describe('forgetConnection', () => {
     await saveConnection(server('192.168.1.10'));
     const remaining = await forgetConnection(server('192.168.1.99'));
     expect(remaining.map((s) => s.ip)).toEqual(['192.168.1.10']);
+  });
+});
+
+describe('restoreConnection', () => {
+  beforeEach(() => {
+    store.clear();
+    secure.clear();
+  });
+
+  it('puts a forgotten server back in place without changing the last connection', async () => {
+    const a = server('192.168.1.1');
+    const b = server('192.168.1.2');
+    const c = server('192.168.1.3');
+    await saveConnection(c);
+    await saveConnection(b);
+    await saveConnection(a);
+    await forgetConnection(b);
+    await restoreConnection(b, 1);
+    expect((await loadRecentConnections()).map((s) => s.ip)).toEqual([
+      '192.168.1.1',
+      '192.168.1.2',
+      '192.168.1.3',
+    ]);
+    expect((await loadLastConnection())?.ip).toBe('192.168.1.1');
   });
 });
 

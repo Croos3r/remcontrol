@@ -101,6 +101,17 @@ export async function forgetConnection(target: ServerInfo): Promise<ServerInfo[]
   return next;
 }
 
+/** Puts back a server that was just forgotten, at its old place in the list,
+ * without making it the auto-reconnect target. For undo. */
+export async function restoreConnection(info: ServerInfo, index: number): Promise<ServerInfo[]> {
+  await saveToken(info);
+  const recent = (await loadRecentConnections()).filter((r) => !sameServer(r, info));
+  const at = Math.max(0, Math.min(index, recent.length));
+  const merged = [...recent.slice(0, at), info, ...recent.slice(at)].slice(0, MAX_RECENT);
+  await AsyncStorage.setItem(RECENT_KEY, JSON.stringify(merged.map((r) => publicInfo(r))));
+  return merged;
+}
+
 /** One-time migration of the old single-blob AsyncStorage format to the
  * split (SecureStore token) format. Returns the migrated list so the first
  * launch after upgrade still populates the Recent tab. */

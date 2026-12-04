@@ -39,6 +39,8 @@ interface Props {
   ip: string;
   /** What discovery said about it, saved once it pairs. */
   found?: FoundProjector;
+  /** Send Wake-on-LAN right away, for a projector known to be off. */
+  wakeOnOpen?: boolean;
   sensitivity?: number;
   onExit: () => void;
 }
@@ -75,6 +77,7 @@ const SCROLL_SENSITIVITY = 0.2;
 export default function ProjectorScreen({
   ip,
   found,
+  wakeOnOpen = false,
   sensitivity = DEFAULT_SENSITIVITY,
   onExit,
 }: Props) {
@@ -130,7 +133,9 @@ export default function ProjectorScreen({
     };
 
     void loadProjector(ip).then((entry) => {
-      if (!cancelled) setSaved(entry);
+      if (cancelled) return;
+      setSaved(entry);
+      if (wakeOnOpen && entry?.macs?.length) wakeRef.current(entry.macs);
     });
 
     void loadCredentials(ip).then((credentials) => {
@@ -207,7 +212,7 @@ export default function ProjectorScreen({
       clientRef.current?.close();
       clientRef.current = null;
     };
-  }, [ip, found]);
+  }, [ip, found, wakeOnOpen]);
 
   useEffect(() => {
     if (!notice) return;
@@ -218,10 +223,10 @@ export default function ProjectorScreen({
   const macs = saved?.macs ?? [];
   const canWake = lanAvailable && macs.length > 0;
 
-  const wake = () => {
+  const wake = (targets: string[] = macs) => {
     wakeUntil.current = Date.now() + WAKE_WINDOW_MS;
     setStatus('waking');
-    wakeProjector(macs).then(
+    wakeProjector(targets).then(
       () => reconnectRef.current(),
       () => {
         wakeUntil.current = 0;
@@ -230,6 +235,9 @@ export default function ProjectorScreen({
       },
     );
   };
+
+  const wakeRef = useRef(wake);
+  wakeRef.current = wake;
 
   const toggleScreen = () => {
     const client = clientRef.current;
@@ -375,7 +383,7 @@ export default function ProjectorScreen({
           )}
           <Text style={[styles.status, { color: theme.text }]}>{STATUS_TEXT[status]}</Text>
           {notice && <Text style={[styles.sub, { color: theme.muted }]}>{notice}</Text>}
-          {offerWake && <Button label="Turn on projector" onPress={wake} />}
+          {offerWake && <Button label="Turn on projector" onPress={() => wake()} />}
           {!waiting && (
             <Button
               label="Try again"

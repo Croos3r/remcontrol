@@ -7,8 +7,6 @@ export interface Prefs {
   defaultSensitivity: number;
   /** On launch, silently reconnect to the last successful server. */
   autoReconnect: boolean;
-  /** Seconds between reachability re-probes on the Recent tab. 0 disables. */
-  recentRefreshIntervalSec: number;
   /** Last position of the floating keyboard button, in px from top-left. */
   fabPosition: { x: number; y: number } | null;
   /** Whether the keyboard button is a floating FAB (true) or docked in the top bar. */
@@ -18,7 +16,6 @@ export interface Prefs {
 export const DEFAULT_PREFS: Prefs = {
   defaultSensitivity: 1.5,
   autoReconnect: true,
-  recentRefreshIntervalSec: 10,
   fabPosition: null,
   floatingKeyboard: true,
 };
@@ -41,10 +38,6 @@ export async function loadPrefs(): Promise<Prefs> {
         : DEFAULT_PREFS.defaultSensitivity,
     autoReconnect:
       typeof p.autoReconnect === 'boolean' ? p.autoReconnect : DEFAULT_PREFS.autoReconnect,
-    recentRefreshIntervalSec:
-      typeof p.recentRefreshIntervalSec === 'number'
-        ? p.recentRefreshIntervalSec
-        : DEFAULT_PREFS.recentRefreshIntervalSec,
     fabPosition: isPoint(p.fabPosition) ? p.fabPosition : DEFAULT_PREFS.fabPosition,
     floatingKeyboard:
       typeof p.floatingKeyboard === 'boolean' ? p.floatingKeyboard : DEFAULT_PREFS.floatingKeyboard,

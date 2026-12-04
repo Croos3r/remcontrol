@@ -32,7 +32,6 @@ describe('loadPrefs / savePrefs', () => {
     const custom = {
       defaultSensitivity: 2.5,
       autoReconnect: false,
-      recentRefreshIntervalSec: 30,
       fabPosition: { x: 120, y: 540 },
       floatingKeyboard: true,
     };
@@ -44,7 +43,6 @@ describe('loadPrefs / savePrefs', () => {
     const custom = {
       defaultSensitivity: 1.5,
       autoReconnect: true,
-      recentRefreshIntervalSec: 10,
       fabPosition: null,
       floatingKeyboard: false,
     };
@@ -67,7 +65,12 @@ describe('loadPrefs / savePrefs', () => {
     const p = await loadPrefs();
     expect(p.defaultSensitivity).toBe(DEFAULT_PREFS.defaultSensitivity);
     expect(p.autoReconnect).toBe(false);
-    expect(p.recentRefreshIntervalSec).toBe(DEFAULT_PREFS.recentRefreshIntervalSec);
+    expect(p.floatingKeyboard).toBe(DEFAULT_PREFS.floatingKeyboard);
+  });
+
+  it('drops the removed auto-refresh interval from older saves', async () => {
+    store.set('remcontrol:prefs', JSON.stringify({ recentRefreshIntervalSec: 30 }));
+    expect(await loadPrefs()).toEqual(DEFAULT_PREFS);
   });
 
   it('ignores fields of the wrong type', async () => {
@@ -76,7 +79,7 @@ describe('loadPrefs / savePrefs', () => {
       JSON.stringify({
         defaultSensitivity: 'fast',
         autoReconnect: 1,
-        recentRefreshIntervalSec: 'off',
+        floatingKeyboard: 'yes',
       }),
     );
     expect(await loadPrefs()).toEqual(DEFAULT_PREFS);

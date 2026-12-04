@@ -38,20 +38,26 @@ With the phone plugged in (USB debugging on), this builds and installs the app.
 
 ### 3. Connect
 
-Three ways, all on the same Wi-Fi/LAN as the PC:
+The home screen lists your devices, with the PC and the phone on the same
+Wi-Fi/LAN:
 
-- **Scan** the QR code from the server terminal
-- **Discover**: pick the server from the mDNS list, enter the token once
-- **Manual**: type IP, port (17890) and token
+- **First time:** tap **Scan QR code** and point at the QR code in the server
+  terminal.
+- **Nearby:** servers found on the network are listed; tap one and enter its
+  token once.
+- **Add a device** (bottom button): scan a QR code, or type IP, port (17890) and
+  token.
 
-The app remembers the last successful connection and reconnects automatically
-on launch.
+Saved devices show whether they are online; tap one to connect, or use its ⋮
+menu to forget it (with undo). The app reconnects to the last computer on
+launch; turn that off in **Settings** (gear icon). On the trackpad, press the
+Android back button twice to disconnect.
 
 ## LG projector (webOS)
 
-The **Projector** tab controls an LG webOS projector directly over the LAN; the
-PC server is not involved. Turn the projector on, pick it from the **Nearby**
-list (or enter its IP address), and accept the request it shows.
+The app also controls an LG webOS projector directly over the LAN; the PC server
+is not involved. Turn the projector on, pick it from the **Nearby** list (or
+**Add a device → LG projector by IP address**), and accept the request it shows.
 
 While the remote is open, the phone's volume keys change the projector's
 volume, and the mute key shows the current level. The eye key blanks the
@@ -59,7 +65,7 @@ picture without powering off, so the projector stays reachable.
 
 Power-on uses Wake-on-LAN. After the first pairing the app learns the
 projector's MAC address, and a projector that does not answer gets a **Turn
-on projector** button. It only works if the projector allows network wake-up
+on projector** button, and an offline projector's card offers **Turn on**. It only works if the projector allows network wake-up
 (on LG: *Mobile TV On* or *Quick Start+*); a projector that is fully off
 usually leaves the network.
 

@@ -48,8 +48,22 @@ never by editing `android/` directly. Changing native config (e.g.
   rejects `:` in key names.
 - `src/keys.ts` / `components/KeyPanel.tsx` — pure key/layout constants
   separated from the component so they're unit-testable without rendering.
-- `screens/ConnectScreen.tsx` — QR scan, mDNS discovery list, and manual
-  entry; three ways to obtain a `ServerInfo` (ip/port/token).
+- Navigation is a small state machine in `App.tsx` (no navigation library):
+  `restoring` → `devices` ⇄ `scan` / `settings` / `trackpad` / `projector`.
+  Android back returns to `devices`; on the trackpad and projector remote it
+  needs a second press within 2s, because edge swipes on a touchpad trigger
+  the back gesture.
+- `screens/DevicesScreen.tsx` — home: saved computers and projectors in one
+  list (`src/devices.ts`, pure and tested), a Nearby section fed by
+  `src/discovery.ts` (mDNS for servers, SSDP for projectors), and the bottom
+  **Add a device** button opening `components/AddDeviceSheet.tsx`. Forget
+  goes through the ⋮ menu with an undo bar (`storage.restoreConnection` puts
+  a computer back without changing the auto-reconnect target).
+- `src/useServerConnect.ts` — connects to a server on behalf of one UI place
+  (a card, the add sheet, the scanner), keyed so spinners and errors show
+  where the user tapped. `ScanScreen` uses it with `src/pairing.ts`.
+- `screens/SettingsScreen.tsx` — prefs, grouped Trackpad / Connection. `App`
+  owns the prefs and saves them.
 - `screens/TrackpadScreen.tsx` — the gesture surface (pan/tap/double-tap-hold
   for move/click/drag, 2-finger pan/tap for scroll/right-click) plus the
   keyboard toggle and docked key panel; adapts layout in landscape via
@@ -62,7 +76,8 @@ never by editing `android/` directly. Changing native config (e.g.
   discovery, Wake-on-LAN and volume-key capture, `storage.ts` the client key +
   certificate pin (SecureStore) and the projector list with name/model/MACs
   (AsyncStorage; still reads the bare-IP list of 1.4). UI:
-  `components/ProjectorTab.tsx` and `screens/ProjectorScreen.tsx`.
+  `screens/ProjectorScreen.tsx` (opened from the device list; `wakeOnOpen`
+  sends Wake-on-LAN first).
 - The SSAP manifest's permission list (`protocol.ts`) is part of the pairing:
   changing it makes already-paired projectors show the pairing prompt again.
 - `modules/pinned-socket/` — local Expo module (Android). React Native's

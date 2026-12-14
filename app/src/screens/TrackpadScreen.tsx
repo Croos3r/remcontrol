@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { NavigationBar } from 'expo-navigation-bar';
 import { type ComponentProps, useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
@@ -45,7 +44,7 @@ interface Props {
 type Status = 'connected' | 'reconnecting' | 'reauth';
 
 const SCROLL_SENSITIVITY = 0.05;
-// Extra upward travel when retracted so the Card's soft shadow clears the clip.
+// Extra upward travel when retracted so the Card's border clears the clip.
 const DRAWER_HIDE_CLEARANCE = 16;
 const DOUBLE_TAP_DRAG_WINDOW_MS = 300;
 const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 16000];
@@ -552,17 +551,12 @@ export default function TrackpadScreen({
 
       <View style={styles.body}>
         <GestureDetector gesture={gesture}>
-          <LinearGradient
-            colors={theme.padGradient.colors}
-            start={theme.padGradient.start}
-            end={theme.padGradient.end}
-            style={[styles.pad, { borderColor: theme.border }]}
-          >
+          <View style={[styles.pad, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text style={[styles.padHint, { color: theme.muted }]}>
               1 finger: move · tap: click · 2 fingers: scroll · 2-finger tap: right click ·
               double-tap and hold: drag
             </Text>
-          </LinearGradient>
+          </View>
         </GestureDetector>
       </View>
 
@@ -625,7 +619,6 @@ export default function TrackpadScreen({
           <View
             style={[
               styles.fab,
-              theme.shadow,
               {
                 left: resolvedFabPos.x,
                 top: resolvedFabPos.y,
@@ -642,7 +635,7 @@ export default function TrackpadScreen({
             <Icon
               name={keyboardOpen ? 'chevron-down' : 'keypad-outline'}
               size={22}
-              color={keyboardOpen ? theme.onGradient : theme.primary}
+              color={keyboardOpen ? theme.onPrimary : theme.primary}
             />
           </View>
         </GestureDetector>
@@ -679,7 +672,7 @@ function ControlButton({
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}
     >
-      <Icon name={icon} size={16} color={active ? theme.onGradient : themeColor} />
+      <Icon name={icon} size={16} color={active ? theme.onPrimary : themeColor} />
     </TouchableOpacity>
   );
 }
@@ -706,7 +699,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   reauthButton: {
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs + 2,
   },
@@ -742,10 +735,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs + 2,
     paddingVertical: spacing.xs,
     gap: spacing.xs,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
   },
   controlButton: {
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     width: 36,
     height: 36,
     alignItems: 'center',
@@ -819,7 +812,7 @@ const styles = StyleSheet.create({
   },
   fab: {
     position: 'absolute',
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

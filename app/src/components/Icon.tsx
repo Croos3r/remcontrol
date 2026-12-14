@@ -13,5 +13,5 @@ interface Props {
 
 export function Icon({ name, size = 22, color, style }: Props) {
   const theme = useTheme();
-  return <Ionicons name={name} size={size} color={color ?? theme.navy} style={style} />;
+  return <Ionicons name={name} size={size} color={color ?? theme.text} style={style} />;
 }

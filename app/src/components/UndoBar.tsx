@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { radius, spacing, useTheme } from '../theme';
+import { fonts, radius, spacing, useTheme } from '../theme';
 
 const VISIBLE_MS = 5000;
 
@@ -21,14 +21,14 @@ export function UndoBar({
   }, [onDismiss]);
   return (
     <View
-      style={[styles.bar, { backgroundColor: theme.navy, borderColor: theme.border }]}
+      style={[styles.bar, { backgroundColor: theme.inverse, borderColor: theme.inverse }]}
       accessibilityLiveRegion="polite"
     >
-      <Text style={[styles.message, { color: theme.onGradient }]} numberOfLines={2}>
+      <Text style={[styles.message, { color: theme.onInverse }]} numberOfLines={2}>
         {message}
       </Text>
       <TouchableOpacity hitSlop={8} accessibilityRole="button" onPress={onUndo}>
-        <Text style={[styles.undo, { color: theme.onGradient }]}>Undo</Text>
+        <Text style={[styles.undo, { color: theme.primary }]}>Undo</Text>
       </TouchableOpacity>
     </View>
   );
@@ -45,5 +45,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   message: { flex: 1, fontSize: 15, fontWeight: '600' },
-  undo: { fontSize: 15, fontWeight: '800', textTransform: 'uppercase' },
+  undo: {
+    fontFamily: fonts.mono,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
 });

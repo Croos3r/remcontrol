@@ -6,7 +6,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { Slider } from '../components/Slider';
 import type { Prefs } from '../prefs';
 import { MAX_SENSITIVITY, MIN_SENSITIVITY, SENSITIVITY_STEP } from '../sensitivity';
-import { spacing, useTheme } from '../theme';
+import { fonts, spacing, useTheme } from '../theme';
 
 interface Props {
   prefs: Prefs;
@@ -125,10 +125,11 @@ const styles = StyleSheet.create({
   scroll: { gap: spacing.xl },
   section: { gap: spacing.sm },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontFamily: fonts.mono,
+    fontSize: 11,
+    fontWeight: '700',
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 1.5,
   },
   card: { gap: spacing.sm, padding: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

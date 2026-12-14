@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   action: {
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     borderWidth: 1,
   },
   actionText: { fontSize: 14, fontWeight: '700' },

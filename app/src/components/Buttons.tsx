@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, type TextStyle, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -46,17 +45,10 @@ export function Button({
       style={[styles.base, style]}
     >
       <Animated.View style={[styles.inner, animatedStyle]}>
-        {variant === 'primary' && !disabled ? (
-          <LinearGradient
-            colors={theme.buttonGradient.colors}
-            start={theme.buttonGradient.start}
-            end={theme.buttonGradient.end}
-            style={StyleSheet.absoluteFill}
-          />
-        ) : null}
         <View
           style={[
             styles.fill,
+            variant === 'primary' && !disabled ? { backgroundColor: theme.primary } : null,
             variant === 'secondary' && !disabled
               ? { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 }
               : null,
@@ -76,17 +68,17 @@ function labelStyle(
   disabled: boolean,
 ): TextStyle {
   if (disabled) return { color: theme.disabledText };
-  if (variant === 'primary') return { color: theme.onGradient };
+  if (variant === 'primary') return { color: theme.onPrimary };
   return { color: theme.text };
 }
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     overflow: 'hidden',
   },
   inner: {
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
   },
   fill: {
     flexDirection: 'row',
@@ -95,7 +87,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: spacing.md + 2,
     paddingHorizontal: spacing.xl,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
   },
   label: {
     fontSize: 16,

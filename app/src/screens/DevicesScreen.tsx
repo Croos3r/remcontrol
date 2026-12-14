@@ -31,7 +31,7 @@ import {
 import { useNearbyProjectors, useNearbyServers } from '../discovery';
 import { probeServer } from '../probe';
 import { forgetConnection, loadRecentConnections, restoreConnection } from '../storage';
-import { radius, spacing, useIsLandscape, useTheme } from '../theme';
+import { fonts, radius, spacing, useIsLandscape, useTheme } from '../theme';
 import type { ServerInfo } from '../types';
 import { useServerConnect } from '../useServerConnect';
 import { type FoundProjector, lanAvailable } from '../webos/lan';
@@ -283,7 +283,7 @@ export default function DevicesScreen({
       )}
       <Button
         label="Add a device"
-        icon={<Icon name="add" size={22} color={theme.onGradient} />}
+        icon={<Icon name="add" size={22} color={theme.onPrimary} />}
         onPress={() => {
           clearError(ADD_KEY);
           setAdd({ step: 'menu' });
@@ -427,10 +427,11 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontFamily: fonts.mono,
+    fontSize: 11,
+    fontWeight: '700',
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 1.5,
   },
   note: { fontSize: 14 },
   empty: { alignItems: 'center', gap: spacing.sm, padding: spacing.xl },

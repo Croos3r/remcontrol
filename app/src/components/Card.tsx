@@ -18,7 +18,6 @@ export function Card({ children, style, soft = false, padded = true }: Props) {
         {
           backgroundColor: soft ? theme.softSurface : theme.surface,
           borderColor: theme.border,
-          ...theme.shadowSoft,
         },
         padded && styles.padded,
         style,

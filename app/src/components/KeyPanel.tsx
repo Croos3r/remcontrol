@@ -66,7 +66,7 @@ function KeyButton({
       <Text
         style={[
           styles.keyText,
-          { color: active ? theme.onGradient : theme.text },
+          { color: active ? theme.onPrimary : theme.text },
           small && styles.fText,
         ]}
       >

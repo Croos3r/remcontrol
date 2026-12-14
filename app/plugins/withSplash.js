@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { withDangerousMod } = require('@expo/config-plugins');
 
-const SPLASH_BG = '#005DE8';
+const SPLASH_BG = '#1B1A21';
 
 function withSplash(config) {
   return withDangerousMod(config, [
@@ -15,7 +15,7 @@ function withSplash(config) {
 
       fs.mkdirSync(drawableDir, { recursive: true });
 
-      // Bitmap drawable: center the logo on the blue background (no stretch).
+      // Bitmap drawable: center the logo on the ink background (no stretch).
       fs.writeFileSync(
         path.join(drawableDir, 'splashscreen.xml'),
         `<?xml version="1.0" encoding="utf-8"?>\n` +
@@ -27,7 +27,7 @@ function withSplash(config) {
           `</layer-list>\n`,
       );
 
-      // Blue splash background color.
+      // Ink splash background color.
       const colorsPath = path.join(valuesDir, 'colors.xml');
       let colors = fs.readFileSync(colorsPath, 'utf8');
       colors = colors.replace(

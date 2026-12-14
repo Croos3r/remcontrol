@@ -30,6 +30,7 @@ export interface Theme {
   muted: string;
   primary: string;
   primarySoft: string;
+  primaryText: string;
   onPrimary: string;
   inverse: string;
   onInverse: string;
@@ -57,6 +58,7 @@ export const lightTheme: Theme = {
   muted: '#6F6E73',
   primary: GOLD,
   primarySoft: '#ECE3CF',
+  primaryText: '#7D6229',
   onPrimary: INK,
   inverse: INK,
   onInverse: CREAM,
@@ -80,6 +82,7 @@ export const darkTheme: Theme = {
   muted: '#8F8E93',
   primary: GOLD,
   primarySoft: '#322E2A',
+  primaryText: GOLD,
   onPrimary: INK,
   inverse: CREAM,
   onInverse: INK,

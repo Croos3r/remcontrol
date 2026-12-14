@@ -70,7 +70,7 @@ export function DeviceCard({
             {busy && (
               <View style={styles.reach}>
                 <ActivityIndicator size="small" color={theme.primary} />
-                <Text style={[styles.reachText, { color: theme.primary }]}>Connecting…</Text>
+                <Text style={[styles.reachText, { color: theme.primaryText }]}>Connecting…</Text>
               </View>
             )}
           </View>
@@ -83,7 +83,7 @@ export function DeviceCard({
               accessibilityLabel={`${actionLabel} ${title}`}
               style={[styles.action, { borderColor: theme.primary }]}
             >
-              <Text style={[styles.actionText, { color: theme.primary }]}>{actionLabel}</Text>
+              <Text style={[styles.actionText, { color: theme.primaryText }]}>{actionLabel}</Text>
             </Pressable>
           ) : (
             !onMore && <Icon name="chevron-forward" size={20} color={theme.muted} />

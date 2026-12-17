@@ -13,7 +13,7 @@ hex = "0.4"
 hkdf = "0.12"
 hostname = "0.4"
 local-ip-address = "0.6"
-mdns-sd = "0.13"
+mdns-sd = "0.23"
 qr2term = "0.3"
 rand = "0.9"
 serde = { version = "1", features = ["derive"] }

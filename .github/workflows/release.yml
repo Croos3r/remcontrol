@@ -148,8 +148,11 @@ jobs:
 
             ### Linux note
 
-            The Linux server needs `xdotool` installed at runtime for text
-            entry (`sudo apt install xdotool` or your distro's equivalent).
+            Works under X11 and under Wayland on wlroots compositors (Sway,
+            Hyprland). Under X11 it needs `xdotool` installed at runtime for
+            text entry (`sudo apt install xdotool` or your distro's
+            equivalent). GNOME and KDE Wayland fall back to XWayland, which
+            only reaches X11 apps.
 
             ## Android app
 

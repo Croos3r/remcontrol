@@ -3,7 +3,7 @@
 Control your PC mouse and keyboard from your phone. The phone acts as a
 trackpad and keyboard; a Rust server on the PC injects the input events.
 
-- `server/` — Rust WebSocket server (Linux/X11 and Windows)
+- `server/` — Rust WebSocket server (Linux X11/Wayland and Windows)
 - `app/` — Expo React Native app (TypeScript, Android)
 
 ## Quick start
@@ -17,7 +17,8 @@ cargo run --release
 
 The terminal prints the address, the pairing token, and a QR code.
 
-- Linux needs an X11 session and `libxdo-dev` (Debian/Ubuntu) to build.
+- Linux works under X11 and under Wayland on wlroots compositors (Sway,
+  Hyprland); building needs `libxdo-dev` (Debian/Ubuntu).
 - Windows asks for firewall permission on first run: accept it.
 
 See [server/README.md](server/README.md) for details.
@@ -122,5 +123,6 @@ The macOS binaries are unsigned. On first run, clear the quarantine attribute:
 xattr -dr com.apple.quarantine remcontrol-server-*
 ```
 
-The Linux server needs `xdotool` at runtime for text entry.
+Under X11 the Linux server needs `xdotool` at runtime for text entry. Under
+Wayland it works on wlroots compositors (Sway, Hyprland) with no extra tools.
 

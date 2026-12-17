@@ -179,25 +179,156 @@ pub fn spawn<I: Injector>(mut injector: I) -> mpsc::Sender<Command> {
     tx
 }
 
-pub struct EnigoInjector(enigo::Enigo);
+/// Which input system the injector talks to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Backend {
+    /// Windows / macOS native APIs.
+    Native,
+    /// X11 via XTest, plus `xdotool` for text entry.
+    X11,
+    /// Wayland virtual-pointer / virtual-keyboard protocols (wlroots
+    /// compositors such as Sway and Hyprland).
+    Wayland,
+}
 
-pub fn spawn_enigo() -> anyhow::Result<mpsc::Sender<Command>> {
+pub struct EnigoInjector {
+    enigo: enigo::Enigo,
+    backend: Backend,
+}
+
+/// A Wayland session is one with a non-empty `WAYLAND_DISPLAY`. `DISPLAY` is
+/// usually also set there (XWayland), but X11 input injected through XWayland
+/// only reaches X11 apps and does not move the compositor's cursor.
+pub fn is_wayland_session(wayland_display: Option<&std::ffi::OsStr>) -> bool {
+    wayland_display.is_some_and(|v| !v.is_empty())
+}
+
+/// enigo has no switch to pick one Linux backend: it opens every compiled-in
+/// backend that connects and sends each event through all of them. Pointing
+/// the unwanted backend at a display name that cannot exist makes its
+/// connection fail, so exactly one backend receives events (no doubled
+/// clicks or keystrokes in XWayland apps).
+#[cfg(target_os = "linux")]
+const DISABLED_DISPLAY: &str = "remcontrol-backend-disabled";
+
+fn base_settings() -> enigo::Settings {
     // Send raw relative mouse moves on Windows instead of GetCursorPos + absolute
     // move. The absolute path reads the cursor position on every event, which is
     // racy and slow during fast continuous movement and reads as laggy. Relative moves
     // are what a physical mouse sends.
-    let settings = enigo::Settings {
+    enigo::Settings {
         windows_subject_to_mouse_speed_and_acceleration_level: true,
         ..enigo::Settings::default()
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn new_enigo() -> anyhow::Result<(enigo::Enigo, Backend)> {
+    if is_wayland_session(std::env::var_os("WAYLAND_DISPLAY").as_deref()) {
+        match new_wayland_enigo() {
+            Ok(enigo) => return Ok((enigo, Backend::Wayland)),
+            Err(e) => tracing::warn!(
+                "Wayland input injection unavailable ({e}); this compositor may not support \
+                 the wlr virtual-pointer protocol. Falling back to X11 through XWayland, \
+                 which only reaches X11 apps."
+            ),
+        }
+    }
+    let settings = enigo::Settings {
+        wayland_display: Some(DISABLED_DISPLAY.into()),
+        ..base_settings()
     };
-    let enigo = enigo::Enigo::new(&settings)?;
-    Ok(spawn(EnigoInjector(enigo)))
+    let enigo = enigo::Enigo::new(&settings)
+        .map_err(|e| anyhow::anyhow!("no X11 display to inject input into ({e})"))?;
+    Ok((enigo, Backend::X11))
+}
+
+#[cfg(target_os = "linux")]
+fn new_wayland_enigo() -> anyhow::Result<enigo::Enigo> {
+    use enigo::Mouse;
+    let settings = enigo::Settings {
+        x11_display: Some(DISABLED_DISPLAY.into()),
+        ..base_settings()
+    };
+    let mut enigo = enigo::Enigo::new(&settings)?;
+    // enigo accepts a Wayland connection that offers only some of the input
+    // protocols. A zero-length relative move fails when there is no virtual
+    // pointer, which would leave the trackpad dead, so treat that as
+    // unsupported and fall back to X11.
+    enigo
+        .move_mouse(0, 0, enigo::Coordinate::Rel)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    Ok(enigo)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn new_enigo() -> anyhow::Result<(enigo::Enigo, Backend)> {
+    Ok((enigo::Enigo::new(&base_settings())?, Backend::Native))
+}
+
+pub fn spawn_enigo() -> anyhow::Result<mpsc::Sender<Command>> {
+    let (enigo, backend) = new_enigo()?;
+    tracing::info!(?backend, "input injection ready");
+    Ok(spawn(EnigoInjector { enigo, backend }))
+}
+
+/// The key to send for one character of typed text on Wayland. Newline and
+/// tab become the Return / Tab keys rather than keysyms for the control
+/// characters, which apps would not treat as Enter / Tab.
+pub fn wayland_text_key(ch: char) -> enigo::Key {
+    match ch {
+        '\n' | '\r' => enigo::Key::Return,
+        '\t' => enigo::Key::Tab,
+        c => enigo::Key::Unicode(c),
+    }
+}
+
+impl EnigoInjector {
+    #[cfg(target_os = "linux")]
+    fn xdotool_text(value: &str) {
+        if value.is_ascii() {
+            let mut cmd = std::process::Command::new("xdotool");
+            cmd.args(["type", "--clearmodifiers", "--delay", "0", value]);
+            if let Err(e) = cmd.status() {
+                tracing::warn!("xdotool type failed: {e}");
+            }
+            return;
+        }
+        for ch in value.chars() {
+            let code = ch as u32;
+            let arg = format!("0x{code:04X}");
+            let status = std::process::Command::new("xdotool")
+                .args(["key", "--clearmodifiers", &arg])
+                .status();
+            if let Err(e) = status {
+                tracing::warn!(?ch, "xdotool key failed: {e}");
+            }
+        }
+    }
+
+    /// Type each character through the virtual keyboard. This skips enigo's
+    /// `text()`, which first tries the input-method protocol: that path
+    /// reports success but drops the text in apps without text-input
+    /// support (XWayland apps, most Electron/Chromium builds).
+    fn wayland_text(&mut self, value: &str) {
+        use enigo::Keyboard;
+        // "\r\n" would otherwise press Enter twice.
+        let normalized = value.replace("\r\n", "\n");
+        for ch in normalized.chars() {
+            if let Err(e) = self
+                .enigo
+                .key(wayland_text_key(ch), enigo::Direction::Click)
+            {
+                tracing::warn!(?ch, "wayland key failed: {e:?}");
+            }
+        }
+    }
 }
 
 impl Injector for EnigoInjector {
     fn move_rel(&mut self, dx: i32, dy: i32) {
         use enigo::Mouse;
-        let _ = self.0.move_mouse(dx, dy, enigo::Coordinate::Rel);
+        let _ = self.enigo.move_mouse(dx, dy, enigo::Coordinate::Rel);
     }
     fn button(&mut self, button: MouseButton, action: ButtonAction) {
         use enigo::Mouse;
@@ -205,58 +336,43 @@ impl Injector for EnigoInjector {
             ButtonAction::Down => enigo::Direction::Press,
             ButtonAction::Up => enigo::Direction::Release,
         };
-        let _ = self.0.button(map_button(button), dir);
+        let _ = self.enigo.button(map_button(button), dir);
     }
     fn click(&mut self, button: MouseButton) {
         use enigo::Mouse;
-        let _ = self.0.button(map_button(button), enigo::Direction::Click);
+        let _ = self
+            .enigo
+            .button(map_button(button), enigo::Direction::Click);
     }
     fn scroll(&mut self, dx: i32, dy: i32) {
         use enigo::Mouse;
         if dx != 0 {
-            let _ = self.0.scroll(dx, enigo::Axis::Horizontal);
+            let _ = self.enigo.scroll(dx, enigo::Axis::Horizontal);
         }
         if dy != 0 {
-            let _ = self.0.scroll(dy, enigo::Axis::Vertical);
+            let _ = self.enigo.scroll(dy, enigo::Axis::Vertical);
         }
     }
     fn text(&mut self, value: &str) {
         if value.is_empty() {
             return;
         }
-        #[cfg(target_os = "linux")]
-        {
-            if value.is_ascii() {
-                let mut cmd = std::process::Command::new("xdotool");
-                cmd.args(["type", "--clearmodifiers", "--delay", "0", value]);
-                if let Err(e) = cmd.status() {
-                    tracing::warn!("xdotool type failed: {e}");
+        match self.backend {
+            Backend::Wayland => self.wayland_text(value),
+            #[cfg(target_os = "linux")]
+            Backend::X11 => Self::xdotool_text(value),
+            _ => {
+                use enigo::Keyboard;
+                if let Err(e) = self.enigo.text(value) {
+                    tracing::warn!("enigo text failed: {e:?}");
                 }
-                return;
-            }
-            for ch in value.chars() {
-                let code = ch as u32;
-                let arg = format!("0x{code:04X}");
-                let status = std::process::Command::new("xdotool")
-                    .args(["key", "--clearmodifiers", &arg])
-                    .status();
-                if let Err(e) = status {
-                    tracing::warn!(?ch, "xdotool key failed: {e}");
-                }
-            }
-        }
-        #[cfg(not(target_os = "linux"))]
-        {
-            use enigo::Keyboard;
-            if let Err(e) = self.0.text(value) {
-                tracing::warn!("enigo text failed: {e:?}");
             }
         }
     }
     fn key(&mut self, key: SpecialKey) {
         use enigo::Keyboard;
         if let Some(k) = map_key_special(key) {
-            let _ = self.0.key(k, enigo::Direction::Click);
+            let _ = self.enigo.key(k, enigo::Direction::Click);
         }
     }
     fn modifier(&mut self, key: Modifier, action: ButtonAction) {
@@ -265,7 +381,7 @@ impl Injector for EnigoInjector {
             ButtonAction::Down => enigo::Direction::Press,
             ButtonAction::Up => enigo::Direction::Release,
         };
-        let _ = self.0.key(map_key_modifier(key), dir);
+        let _ = self.enigo.key(map_key_modifier(key), dir);
     }
 }
 
@@ -453,5 +569,22 @@ mod tests {
         tx.blocking_send(Command::ReleaseAll).unwrap();
         let calls = drain(&rec, tx);
         assert_eq!(calls, vec!["modifier Ctrl Down", "modifier Ctrl Up"]);
+    }
+
+    #[test]
+    fn wayland_session_needs_a_non_empty_wayland_display() {
+        use std::ffi::OsStr;
+        assert!(is_wayland_session(Some(OsStr::new("wayland-1"))));
+        assert!(!is_wayland_session(Some(OsStr::new(""))));
+        assert!(!is_wayland_session(None));
+    }
+
+    #[test]
+    fn wayland_text_maps_control_chars_to_keys() {
+        assert_eq!(wayland_text_key('\n'), enigo::Key::Return);
+        assert_eq!(wayland_text_key('\r'), enigo::Key::Return);
+        assert_eq!(wayland_text_key('\t'), enigo::Key::Tab);
+        assert_eq!(wayland_text_key('a'), enigo::Key::Unicode('a'));
+        assert_eq!(wayland_text_key('é'), enigo::Key::Unicode('é'));
     }
 }

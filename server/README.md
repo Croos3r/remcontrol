@@ -5,7 +5,12 @@ mobile app and injects them as mouse/keyboard input on this machine.
 
 ## Requirements
 
-- **Linux**: an X11 session (`echo $XDG_SESSION_TYPE` should print `x11`).
+- **Linux**: an X11 session, or a Wayland session on a wlroots compositor
+  (Sway, Hyprland, river, ...). Under Wayland the server uses the
+  virtual-pointer and virtual-keyboard protocols; GNOME and KDE don't offer
+  those, so there it falls back to X11 through XWayland, which only reaches
+  X11 apps. The log line `input injection ready backend=...` says which one
+  is in use. X11 sessions need `xdotool` at runtime for text entry.
   Building needs `libxdo-dev` on Debian/Ubuntu (`xdotool`/`libxdo` on Arch).
 - **Windows**: no special requirements. On first run, Windows Firewall asks to
   allow the app on private networks: accept it, otherwise the phone cannot

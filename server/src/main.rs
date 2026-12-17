@@ -7,7 +7,13 @@ use std::net::{IpAddr, SocketAddr};
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+            // enigo is silenced by default: on Linux the injector deliberately
+            // makes one of enigo's backends fail to connect (see
+            // `injector::DISABLED_DISPLAY`), and enigo logs that as an error on
+            // every start. The injector logs the backend it picked and any real
+            // failure itself. Set RUST_LOG to see enigo's logs.
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "info,enigo=off".into()),
         )
         .init();
 

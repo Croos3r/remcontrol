@@ -23,7 +23,11 @@ clippy --all-targets -- -D warnings`, `cargo build --release`, `cargo test`,
 `cargo audit --deny warnings`. Match this before pushing.
 
 Linux build requires `libxdo-dev` (Debian/Ubuntu) / `xdotool`+`libxdo` (Arch);
-running needs an X11 session and `xdotool` at runtime for text entry. Windows
+running needs an X11 session (plus `xdotool` at runtime for text entry) or a
+Wayland session on a wlroots compositor (virtual-pointer/virtual-keyboard
+protocols; see `injector::new_enigo`, which falls back to XWayland when those
+are missing). enigo sends each event through every backend that connects, so
+the injector disables the unused one via `DISABLED_DISPLAY`. Windows
 needs no extra setup but prompts for a firewall exception on first run.
 
 ## Architecture

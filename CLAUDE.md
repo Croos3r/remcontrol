@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 remcontrol turns a phone into a trackpad/keyboard for a PC. Two independent
 projects in one repo, talking over a custom encrypted WebSocket protocol:
 
-- `server/` — Rust WebSocket server (Linux/X11, Windows) that injects mouse/keyboard
+- `server/` — Rust WebSocket server (Linux X11/Wayland, Windows) that injects mouse/keyboard
   input. See `server/CLAUDE.md`.
 - `app/` — Expo React Native app (TypeScript, Android). See `app/CLAUDE.md`.
 

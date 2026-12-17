@@ -11,7 +11,8 @@ mobile app and injects them as mouse/keyboard input on this machine.
   those, so there it falls back to X11 through XWayland, which only reaches
   X11 apps. The log line `input injection ready backend=...` says which one
   is in use. X11 sessions need `xdotool` at runtime for text entry.
-  Building needs `libxdo-dev` on Debian/Ubuntu (`xdotool`/`libxdo` on Arch).
+  Building needs `libxkbcommon-dev` on Debian/Ubuntu (`libxkbcommon` on
+  Arch); running needs `libxkbcommon`, which any desktop install already has.
 - **Windows**: no special requirements. On first run, Windows Firewall asks to
   allow the app on private networks: accept it, otherwise the phone cannot
   connect.

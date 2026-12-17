@@ -22,7 +22,8 @@ CI (`.github/workflows/ci.yml`) runs, in order: `cargo fmt --check`, `cargo
 clippy --all-targets -- -D warnings`, `cargo build --release`, `cargo test`,
 `cargo audit --deny warnings`. Match this before pushing.
 
-Linux build requires `libxdo-dev` (Debian/Ubuntu) / `xdotool`+`libxdo` (Arch);
+Linux build requires `libxkbcommon-dev` (Debian/Ubuntu) / `libxkbcommon` (Arch),
+linked by enigo's Wayland backend (CI installs it);
 running needs an X11 session (plus `xdotool` at runtime for text entry) or a
 Wayland session on a wlroots compositor (virtual-pointer/virtual-keyboard
 protocols; see `injector::new_enigo`, which falls back to XWayland when those

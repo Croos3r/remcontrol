@@ -18,7 +18,7 @@ cargo run --release
 The terminal prints the address, the pairing token, and a QR code.
 
 - Linux works under X11 and under Wayland on wlroots compositors (Sway,
-  Hyprland); building needs `libxdo-dev` (Debian/Ubuntu).
+  Hyprland); building needs `libxkbcommon-dev` (Debian/Ubuntu).
 - Windows asks for firewall permission on first run: accept it.
 
 See [server/README.md](server/README.md) for details.

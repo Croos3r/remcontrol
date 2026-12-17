@@ -28,6 +28,9 @@ jobs:
           workspaces: server
       - name: Install cargo-xwin
         run: cargo install cargo-xwin
+      - name: Install system libraries
+        # enigo's Wayland backend links libxkbcommon.
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev
 
       - name: Build Linux
         run: cargo build --release --target x86_64-unknown-linux-gnu
@@ -149,7 +152,8 @@ jobs:
             ### Linux note
 
             Works under X11 and under Wayland on wlroots compositors (Sway,
-            Hyprland). Under X11 it needs `xdotool` installed at runtime for
+            Hyprland). It needs `libxkbcommon` (present on any desktop
+            install). Under X11 it also needs `xdotool` installed at runtime for
             text entry (`sudo apt install xdotool` or your distro's
             equivalent). GNOME and KDE Wayland fall back to XWayland, which
             only reaches X11 apps.

@@ -7,7 +7,7 @@ edition = "2024"
 anyhow = "1"
 axum = { version = "0.8", features = ["ws"] }
 chacha20poly1305 = "0.10"
-dirs = "6"
+dirs = "7"
 enigo = { version = "0.6", features = ["wayland"] }
 hex = "0.4"
 hkdf = "0.12"
